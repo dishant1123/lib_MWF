@@ -39,3 +39,107 @@ from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense, Dropout
 from tensorflow.keras.optimizers import Adam, SGD, RMSprop
  
+# load  the  dataset : 
+data = load_breast_cancer()  #  -----> target :  maligint  ----> 0 ,1 
+
+# feature selection  : 
+
+X = data.data
+y = data.target
+
+# split the data :
+X_train, X_test, y_train, y_test = train_test_split(X,
+                                                    y,
+                                                    test_size=0.2, 
+                                                    random_state=42,
+                                                    stratify=y)
+
+# scale the data : 
+scale = StandardScaler()
+X_train = scale.fit_transform(X_train)
+X_test = scale.transform(X_test)
+
+#build the model  : 
+model = Sequential()
+model.add(Dense(32, 
+                activation='relu',
+                # kernel_initializer='he_normal',
+                input_shape=(30,)))
+model.add(Dense(16, activation='relu'))
+model.add(Dense(1, activation='sigmoid'))
+
+# compile the model :
+model.compile(optimizer='adam',  # sgd , rmsprop 
+              loss='binary_crossentropy',  # categorical_crossentropy
+              metrics=['accuracy'])
+
+# fit the model :
+history = model.fit(X_train,
+                    y_train,
+                    validation_split=0.3,
+                    epochs=50,
+                    batch_size=32,
+                    verbose=1)
+
+# loss , accuracy  :
+loss, accuracy = model.evaluate(X_test, 
+                                y_test, 
+                                verbose=0)
+print("Test loss:", loss)
+print("Test accuracy:", accuracy) 
+
+# hyperparameter tuning  :
+
+configurations =[
+    (32,1),
+    (64,2),
+    (128,3)
+]
+result =[]
+for i,j in configurations:
+    model = Sequential()
+    
+    model.add(Dense(i,    #  32
+                    activation='relu', 
+                    input_shape=(30,)))    
+    
+    for k in range(j-1):   # 
+        model.add(Dense(i//2,  # 32      //2 =16 
+                        activation='relu'))
+    model.add(Dense(1, activation='sigmoid'))
+    
+    model.compile(optimizer='adam',  # sgd , rmsprop
+                #   leraning_rate=0.001,  # 0.01 ,0.1
+                  loss='binary_crossentropy',  # categorical_crossentropy
+                    metrics=['accuracy'])
+    model.fit(X_train,
+              y_train,
+              validation_split=0.3,
+              epochs=50,
+              batch_size=32,
+              verbose=1)
+
+    loss, accuracy = model.evaluate(X_test, 
+                                    y_test, 
+                                    verbose=0)
+    print("Test loss:", loss)
+    print("Test accuracy:", accuracy)
+    
+    result.append((i,
+                   j,
+                   loss,
+                   accuracy))
+print(result)
+
+#epoch : 
+# epoch = [50,100,150]
+
+#optimizer :
+# optimizer = ['adam','sgd','rmsprop'] 
+
+# learning rate :
+# learning_rate = [0.001,0.01,0.1]
+
+# weight initialization :
+# weight_initialization = ['he_normal','glorot_uniform']
+
