@@ -90,7 +90,7 @@ print("Test accuracy:", accuracy)
 
 # hyperparameter tuning  :
 
-configurations =[
+"""configurations =[
     (32,1),
     (64,2),
     (128,3)
@@ -130,7 +130,7 @@ for i,j in configurations:
                    loss,
                    accuracy))
 print(result)
-
+"""
 #epoch : 
 # epoch = [50,100,150]
 
@@ -143,3 +143,52 @@ print(result)
 # weight initialization :
 # weight_initialization = ['he_normal','glorot_uniform']
 
+
+# function :
+def choice(hp):
+    nerons = hp.Choice('neurons', [32, 64, 128])
+
+    model = Sequential()
+    model.add(Dense(nerons, 
+                    activation='relu',
+                    kernel_initializer=['he_normal', 'glorot_uniform'],
+                    input_shape=(30,)))    
+    model.add(Dense(hp.choice('hidden_layers', [16, 32, 64]), 
+                    activation='relu'))
+    
+    learning_rate = hp.Choice('learning_rate', [0.001, 0.01, 0.1])
+    model.add(Dense(1, activation='sigmoid'))
+    
+    model.compile(optimizer=Adam(learning_rate=learning_rate),
+                  loss='binary_crossentropy',
+                  metrics=['accuracy']) 
+    return model 
+
+# function call :
+model_tuner = kt.RandomSearch(
+    choice,
+    objective='val_accuracy',
+    max_trials=5,
+    executions_per_trial=3,
+    directory='my_dir',
+    project_name='breast_cancer_tuning')
+
+# fit the tuner :
+model_tuner.search(X_train, 
+                   y_train, 
+                   epochs=50, 
+                   validation_split=0.3)
+# best model :
+best_model = model_tuner.get_best_models(num_models=1)[0]
+print(best_model.summary())
+
+# best hyperparameters :
+best_hyperparameters = model_tuner.get_best_hyperparameters(num_trials=1)[0]
+print("best hyperparameters : ",best_hyperparameters.values)
+
+# loss , accuracy  :
+loss, accuracy = best_model.evaluate(X_test, 
+                                      y_test, 
+                                      verbose=0)
+
+# graph  : accu vs val_accu 
