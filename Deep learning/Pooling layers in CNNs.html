@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pooling layers in CNNs</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f7;--fg:#1b2438;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--fg:#e6edf8}}
+:root[data-theme="dark"]{--bg:#0e1424;--fg:#e6edf8}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+.wrap{width:100%;max-width:960px;position:relative}
+canvas{width:100%;height:auto;border-radius:18px;display:block;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+#cap{min-height:3em;text-align:center;font-size:1.2rem;margin:12px 8px;max-width:60ch}
+#play{position:absolute;inset:0;margin:auto;width:180px;height:64px;border:0;border-radius:32px;background:#2f8f9d;color:#fff;font:700 1.3rem "Baloo 2",system-ui,sans-serif;cursor:pointer}
+#play:focus-visible{outline:3px solid #e8577a;outline-offset:4px}
+</style></head><body>
+<div class="wrap"><canvas id="c" width="960" height="540"></canvas><button id="play">▶ Play</button></div>
+<div id="cap">Tap play to watch, with voice.</div>
+<script>
+const C=document.getElementById('c'),x=C.getContext('2d'),W=960,H=540,D=60/7,LN='#2c3650';
+const F=[[8,7,5,3],[12,9,5,7],[13,2,10,3],[9,4,5,14]],QC=['#f7e97a','#8ee8ec','#8be07e','#f6c08e'];
+const reg=q=>{const r=(q>>1)*2,c=(q&1)*2;return[F[r][c],F[r][c+1],F[r+1][c],F[r+1][c+1]]};
+const MX=[0,1,2,3].map(q=>Math.max(...reg(q))),AV=[0,1,2,3].map(q=>reg(q).reduce((a,b)=>a+b)/4);
+const qOf=(r,c)=>(r>>1)*2+(c>>1);
+const N=["After convolution, we get a feature map. Here is a 4 by 4 feature map of numbers.",
+"Pooling looks at small 2 by 2 windows. With stride 2, the window jumps two cells each time.",
+"Max pooling keeps the biggest number in each window: 12, 7, 13, and 14.",
+"Average pooling adds the four numbers and divides by 4: 9, 5, 7, and 8.",
+"So a 4 by 4 map becomes a 2 by 2 map. Sixteen values become just four.",
+"Pooling makes the data smaller, so the network computes faster, and it keeps the strongest features.",
+"Here is the full CNN: input image, convolution, ReLU, pooling, flatten, dense layer, and prediction."];
+const T=["Feature map","2×2 window, stride 2","Max pooling","Average pooling","4×4 becomes 2×2","Why pooling?","The full CNN"];
+const e=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cl=v=>Math.max(0,Math.min(1,v));
+function txt(t,X,Y,sz,col,al){x.fillStyle=col||LN;x.font=`700 ${sz}px "Baloo 2",system-ui`;x.textAlign=al||'center';x.fillText(t,X,Y)}
+function cell(X,Y,s,v,bg){x.fillStyle=bg;x.fillRect(X,Y,s,s);x.strokeStyle=LN;x.lineWidth=2;x.strokeRect(X,Y,s,s);txt(v,X+s/2,Y+s*.66,s*.42)}
+function fmap(ox,oy,s,bg,lim=16){F.forEach((row,r)=>row.forEach((v,c)=>{if(r*4+c<lim)cell(ox+c*s,oy+r*s,s,v,bg(r,c,v))}))}
+function out(ox,oy,s,V,lim,lab){for(let q=0;q<Math.min(4,lim);q++)cell(ox+(q&1)*s,oy+(q>>1)*s,s,V[q],QC[q]);if(lab)txt(lab,ox+s,oy+2*s+40,26)}
+function box(X,Y,w,col='#e8577a'){x.strokeStyle=col;x.lineWidth=5;x.strokeRect(X,Y,w,w)}
+function arrow(x1,y1,x2,y2,col='#2f8f9d'){const a=Math.atan2(y2-y1,x2-x1);x.strokeStyle=col;x.lineWidth=3;x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();
+ x.fillStyle=col;x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-14*Math.cos(a-.4),y2-14*Math.sin(a-.4));x.lineTo(x2-14*Math.cos(a+.4),y2-14*Math.sin(a+.4));x.fill()}
+const soft=(r,c)=>'#ffffff',col=(r,c)=>QC[qOf(r,c)];
+function poolScene(p,V,f){const s=80,k=Math.min(3,Math.floor(p*4.6)),ox=80,oy=110;
+ fmap(ox,oy,s,(r,c,v)=>qOf(r,c)<=k?col(r,c):soft());
+ const R=(k>>1)*2,Cc=(k&1)*2;box(ox+Cc*s,oy+R*s,2*s);
+ if(V===MX)F.forEach((row,r)=>row.forEach((v,c)=>{if(qOf(r,c)===k&&v===MX[k]){x.strokeStyle='#d63031';x.lineWidth=4;x.beginPath();x.arc(ox+c*s+s/2,oy+r*s+s/2,30,0,7);x.stroke()}}));
+ arrow(ox+(Cc+2)*s+10,oy+(R+1)*s,620,160+(k>>1)*90+45);out(620,160,90,V,k+1,V===MX?'Max pooled':'Average pooled');
+ txt(f(reg(k),V[k]),480,500,30,'#2f8f9d')}
+const S=[
+p=>{fmap(320,90,80,col,Math.floor(p*30));txt('4 × 4 feature map',480,460,28)},
+p=>{const s=80,k=Math.min(3,Math.floor(p*4.6)),ox=320,oy=90;fmap(ox,oy,s,(r,c)=>qOf(r,c)===k?col(r,c):soft());
+ box(ox+(k&1)*2*s,oy+(k>>1)*2*s,2*s);if(k>0){const pk=k-1;arrow(ox+(pk&1)*2*s+s,oy+(pk>>1)*2*s+s,ox+(k&1)*2*s+s-20,oy+(k>>1)*2*s+s-20,'#e8577a')}
+ txt('Jumps 2 cells each step',480,460,26)},
+p=>poolScene(p,MX,(a,m)=>`max(${a.join(', ')}) = ${m}`),
+p=>poolScene(p,AV,(a,m)=>`(${a.join(' + ')}) ÷ 4 = ${a.reduce((u,v)=>u+v)} ÷ 4 = ${m}`),
+p=>{const g=e(cl(p*1.6)),s=70,ox=120,oy=130,tx=600,ty=165;
+ F.forEach((row,r)=>row.forEach((v,c)=>{const q=qOf(r,c),X=ox+c*s,Y=oy+r*s,TX=tx+(q&1)*s,TY=ty+(q>>1)*s;
+  x.globalAlpha=v===MX[q]?1:1-g;cell(X+(TX-X)*g,Y+(TY-Y)*g,s,v,QC[q])}));x.globalAlpha=1;
+ txt('16 values',260,460,28);if(p>.6)txt('4 values',670,460,28,'#2f8f9d')},
+p=>{const L=[['Smaller size','16 → 4 values (75% less)','#f7e97a'],['Less computation','Fewer numbers for next layers','#8ee8ec'],['Keeps key features','Strongest signals survive','#8be07e']];
+ L.forEach(([a,b,c],i)=>{x.globalAlpha=cl((p-i*.25)*4);const Y=110+i*120;x.fillStyle=c;x.fillRect(120,Y,90,90);txt(i+1,165,Y+62,44);
+  txt(a,240,Y+42,32,null,'left');txt(b,240,Y+78,24,'#5a6680','left')});x.globalAlpha=1;
+ if(p>.2){x.globalAlpha=cl((p-.2)*4);x.fillStyle='#e8577a';x.fillRect(700,400-160,60,160);x.fillStyle='#2f8f9d';x.fillRect(790,400-40,60,40);
+  txt('16',730,230,24);txt('4',820,350,24);txt('Before',730,430,20);txt('After',820,430,20);x.globalAlpha=1}},
+p=>{const L=['Input image','Convolution','ReLU','Pooling','Flatten','Dense layer','Prediction'],cs=['#cfe3f1','#f4cfd6','#f7e97a','#8ee8ec','#8be07e','#f6c08e','#c9b8f5'],k=Math.min(6,Math.floor(p*8));
+ L.forEach((n,i)=>{const X=24+i*134,Y=210,on=i<=k;x.globalAlpha=on?1:.3;x.fillStyle=cs[i];x.fillRect(X,Y,112,90);x.strokeStyle=LN;x.lineWidth=i===k?4:2;x.strokeRect(X,Y,112,90);
+  const w=n.split(' ');w.forEach((t,j)=>txt(t,X+56,Y+48+(j-(w.length-1)/2)*24,19));if(i<6)arrow(X+114,Y+45,X+132,Y+45);x.globalAlpha=1});
+ if(k===6)txt('Cat 🐱 95%',870,350,26,'#2f8f9d');
+ const dx=24+Math.min(6,p*8)*134+56;x.fillStyle='#e8577a';x.beginPath();x.arc(Math.min(dx,24+6*134+56),180,10,0,7);x.fill()}];
+let t0=null,cur=-1;const cap=document.getElementById('cap'),btn=document.getElementById('play');
+function say(s){cap.textContent=N[s];try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(N[s]);u.rate=1;u.lang='en-US';speechSynthesis.speak(u)}catch(_){}}
+function frame(now){if(t0==null)t0=now;const t=Math.max(0,(now-t0)/1000),s=Math.floor(t/D);
+ if(s>6){btn.textContent='↻ Replay';btn.style.display='block';return}
+ const p=(t-s*D)/D;if(s!==cur){cur=s;say(s)}
+ x.fillStyle='#f8f6ee';x.fillRect(0,0,W,H);txt((s+1)+'. '+T[s],30,50,30,'#2f8f9d','left');
+ S[s](p);x.fillStyle='#e8577a';x.fillRect(0,H-6,W*(t/60),6);requestAnimationFrame(frame)}
+x.fillStyle='#f8f6ee';x.fillRect(0,0,W,H);fmap(320,90,80,col);
+btn.onclick=()=>{btn.style.display='none';cur=-1;t0=null;requestAnimationFrame(frame)};
+</script></body></html>

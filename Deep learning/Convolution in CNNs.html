@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convolution in CNNs</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f7;--fg:#1b2438;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--fg:#e6edf8}}
+:root[data-theme="dark"]{--bg:#0e1424;--fg:#e6edf8}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+.wrap{width:100%;max-width:960px;position:relative}
+canvas{width:100%;height:auto;border-radius:18px;display:block;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+#cap{min-height:3em;text-align:center;font-size:1.2rem;margin:12px 8px;max-width:60ch}
+#play{position:absolute;inset:0;margin:auto;width:180px;height:64px;border:0;border-radius:32px;background:#e8577a;color:#fff;font:700 1.3rem "Baloo 2",system-ui,sans-serif;cursor:pointer}
+#play:focus-visible{outline:3px solid #4a7bd0;outline-offset:4px}
+</style></head><body>
+<div class="wrap"><canvas id="c" width="960" height="540"></canvas><button id="play">▶ Play</button></div>
+<div id="cap">Tap play to watch, with voice.</div>
+<script>
+const C=document.getElementById('c'),x=C.getContext('2d'),W=960,H=540,D=7.5;
+const I=[[1,1,1,0,0],[0,1,1,1,0],[0,0,1,1,1],[0,0,1,1,0],[0,1,1,0,0]],K=[[1,0,1],[0,1,0],[1,0,1]];
+const GR='#dde9c9',PK='#f4cfd6',BL='#cfe3f1',LN='#2c3650';
+function conv(A,k,st=1,pad=0){if(pad){const n=A.length+2;A=Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>r&&c&&r<n-1&&c<n-1?A[r-1][c-1]:0))}
+ const o=[];for(let r=0;r+3<=A.length;r+=st){const row=[];for(let c=0;c+3<=A.length;c+=st){let s=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)s+=A[r+i][c+j]*k[i][j];row.push(s)}o.push(row)}return o}
+const O=conv(I,K),P1=conv(I,K,1,1),S2=conv(I,K,2);
+const PAD=Array.from({length:7},(_,r)=>Array.from({length:7},(_,c)=>r&&c&&r<6&&c<6?I[r-1][c-1]:0));
+const N=["A grayscale image is just a grid of numbers. Each number is the brightness of one pixel.",
+"This small 3 by 3 grid is a filter, also called a kernel.",
+"The kernel slides over the image, one step at a time.",
+"At each step, we multiply matching numbers, then add them up. This gives one output value.",
+"Stride is the step size. Stride 1 moves one pixel. Stride 2 jumps two pixels, so the output is smaller.",
+"Padding adds zeros around the border, so the output keeps the same size.",
+"All the output values form the feature map. Big numbers show where the pattern matches best.",
+"Different filters find different patterns: vertical edges, horizontal edges, and diagonal lines."];
+const T=["Image as numbers","The kernel","Sliding the kernel","Multiply and add","Stride","Padding","Feature map","Different filters"];
+const e=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2,cl=v=>Math.max(0,Math.min(1,v));
+function txt(t,X,Y,sz,col,al){x.fillStyle=col||LN;x.font=`700 ${sz}px "Baloo 2",system-ui`;x.textAlign=al||'center';x.fillText(t,X,Y)}
+function mat(M,ox,oy,s,bg,lim=1e9,num=true){M.forEach((row,r)=>row.forEach((v,c)=>{if(r*row.length+c>=lim)return;
+ x.fillStyle=typeof bg=='function'?bg(r,c,v):bg;x.fillRect(ox+c*s,oy+r*s,s,s);x.strokeStyle=LN;x.lineWidth=1.5;x.strokeRect(ox+c*s,oy+r*s,s,s);
+ if(num)txt(v,ox+c*s+s/2,oy+r*s+s*.68,s*.46)}))}
+function box(ox,oy,s,r,c,n=3){x.fillStyle='rgba(232,87,122,.22)';x.fillRect(ox+c*s,oy+r*s,n*s,n*s);x.strokeStyle='#e8577a';x.lineWidth=4;x.strokeRect(ox+c*s,oy+r*s,n*s,n*s)}
+function arrow(x1,y1,x2,y2,col='#4a7bd0'){const a=Math.atan2(y2-y1,x2-x1);x.strokeStyle=col;x.lineWidth=3;x.setLineDash([7,6]);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.setLineDash([]);
+ x.fillStyle=col;x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-14*Math.cos(a-.4),y2-14*Math.sin(a-.4));x.lineTo(x2-14*Math.cos(a+.4),y2-14*Math.sin(a+.4));x.fill()}
+const heat=m=>{const mx=Math.max(...m.flat().map(Math.abs))||1;return(r,c,v)=>v>=0?`hsl(28,90%,${92-45*v/mx}%)`:`hsl(210,80%,${92+45*v/mx}%)`};
+const E=Array.from({length:6},(_,r)=>Array.from({length:6},(_,c)=>r>0&&r<5&&c>0&&c<5?1:0));
+const FK=[['Vertical edges',[[-1,0,1],[-1,0,1],[-1,0,1]]],['Horizontal edges',[[-1,-1,-1],[0,0,0],[1,1,1]]],['Diagonal lines',[[0,1,1],[-1,0,1],[-1,-1,0]]]];
+const S=[
+p=>{mat(I,180,120,64,GR,Math.floor(p*45));txt('Numbers (5×5)',340,480,26);
+ if(p>.6){x.globalAlpha=cl((p-.6)*4);arrow(520,280,620,280);mat(I,660,180,40,(r,c,v)=>v?'#f5f5f5':'#222',99,false);txt('What we see',760,480,26);x.globalAlpha=1}},
+p=>{mat(I,90,120,60,GR);const k=e(cl(p*2));x.save();x.translate(720,270);x.scale(k,k);mat(K,-90,-90,60,PK);x.restore();
+ txt('Image',240,480,26);txt('Kernel (3×3)',720,480,26)},
+p=>{const k=Math.min(8,Math.floor(p*10)),r=k/3|0,c=k%3,s=60;mat(I,70,110,s,GR);box(70,110,s,r,c);
+ mat(O,640,170,s,BL,k+1);arrow(70+(c+1.5)*s,110+(r+1.5)*s,640+c*s+s/2,170+r*s+s/2);txt('Image',220,480,26);txt('Output',730,480,26)},
+p=>{const j=Math.min(9,Math.floor(p*12)),s=52;mat(I,40,80,s,(r,c)=>r*3+c===j&&r<3&&c<3?'#ffd166':GR);box(40,80,s,0,0);
+ mat(K,380,132,s,(r,c)=>r*3+c===j?'#ffd166':PK);txt('×',350,220,40);
+ const t=[];for(let i=0;i<Math.min(j,9);i++)t.push(I[i/3|0][i%3]+'×'+K[i/3|0][i%3]);txt(t.join(' + ')+(j>=9?' = '+O[0][0]:''),480,440,28);
+ if(j>=9){arrow(560,210,690,210,'#e8577a');x.fillStyle=BL;x.fillRect(700,170,80,80);x.strokeStyle=LN;x.strokeRect(700,170,80,80);txt(O[0][0],740,228,44)}},
+p=>{const s=40;[[1,60,O,3],[2,520,S2,2]].forEach(([st,ox,M,n])=>{const k=Math.min(n*n-1,Math.floor(p*1.15*n*n)),r=(k/n|0)*st,c=(k%n)*st;
+ mat(I,ox,90,s,GR);box(ox,90,s,r,c);mat(M,ox+40,330,s,BL,k+1);txt(`Stride ${st}: output ${n}×${n}`,ox+100,480,26)})},
+p=>{const s=46,k=Math.min(24,Math.floor(p*1.1*25)),r=k/5|0,c=k%5;mat(PAD,50,90,s,(R,Cc)=>R&&Cc&&R<6&&Cc<6?GR:'#e4e4e4');box(50,90,s,r,c);
+ mat(P1,600,136,s,BL,k+1);arrow(410,250,580,250);txt('Zeros around border',210,470,26);txt('5×5 stays 5×5',715,470,26)},
+p=>{const k=e(cl(p*2));x.save();x.translate(480,260);x.scale(k,k);mat(O,-150,-150,100,heat(O));x.restore();txt('Feature map',480,480,30);
+ if(p>.5){x.globalAlpha=cl((p-.5)*4);txt('High = strong match',820,270,24,'#c2452d');x.globalAlpha=1}},
+p=>{mat(E,30,170,30,(r,c,v)=>v?'#f5f5f5':'#222',99,false);txt('Image',120,400,22);
+ FK.forEach(([n,k],i)=>{x.globalAlpha=cl((p-i*.22)*4);const X=280+i*230,o=conv(E,k);mat(k,X+25,70,32,PK);arrow(X+73,175,X+73,215);mat(o,X,225,36,heat(o));txt(n,X+72,410,22);x.globalAlpha=1});
+ txt('Orange = positive, blue = negative',600,480,20,'#5a6680')}];
+let t0=null,cur=-1;const cap=document.getElementById('cap'),btn=document.getElementById('play');
+function say(s){cap.textContent=N[s];try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(N[s]);u.rate=1;u.lang='en-US';speechSynthesis.speak(u)}catch(_){}}
+function frame(now){if(t0==null)t0=now;const t=Math.max(0,(now-t0)/1000),s=Math.floor(t/D);
+ if(s>7){btn.textContent='↻ Replay';btn.style.display='block';return}
+ const p=(t-s*D)/D;if(s!==cur){cur=s;say(s)}
+ x.fillStyle='#fbfaf6';x.fillRect(0,0,W,H);txt((s+1)+'. '+T[s],30,50,30,'#e8577a','left');
+ S[s](p);x.fillStyle='#4a7bd0';x.fillRect(0,H-6,W*(t/(8*D)),6);requestAnimationFrame(frame)}
+x.fillStyle='#fbfaf6';x.fillRect(0,0,W,H);mat(I,320,110,64,GR);
+btn.onclick=()=>{btn.style.display='none';cur=-1;t0=null;requestAnimationFrame(frame)};
+</script></body></html>
