@@ -117,7 +117,12 @@ plt.xlabel('epoch')
 # new image predict : 
 prediction = model.predict(X_test[0 :1])
 predicted_class = np.argmax(prediction) 
-print(class_names[predicted_class])
+actual_class = y_test[0][0]
+print("predicted class",class_names[predicted_class])
+print("actual class",class_names[actual_class])
+plt.imshow(X_test[0])
+plt.axis('off')
+plt.show()
 
 # dispaly  prediction  probabilties : 
 for i  in range(10) : 
